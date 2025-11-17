@@ -1,0 +1,23 @@
+[
+  {
+    "id": "cip",
+    "title": "31 CFR 1020.220 — Customer identification program",
+    "version": "2024-07-01 edition",
+    "url": "https://www.govinfo.gov/content/pkg/CFR-2024-title31-vol3/pdf/CFR-2024-title31-vol3-sec1020-220.pdf",
+    "terms": "https://www.govinfo.gov/about/policies"
+  },
+  {
+    "id": "sar",
+    "title": "31 CFR 1020.320 — Reports by banks of suspicious transactions",
+    "version": "2024-07-01 edition",
+    "url": "https://www.govinfo.gov/content/pkg/CFR-2024-title31-vol3/pdf/CFR-2024-title31-vol3-sec1020-320.pdf",
+    "terms": "https://www.govinfo.gov/about/policies"
+  },
+  {
+    "id": "fips199",
+    "title": "NIST FIPS 199 — Standards for Security Categorization",
+    "version": "February 2004",
+    "url": "https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.199.pdf",
+    "terms": "https://www.nist.gov/open/license"
+  }
+]
