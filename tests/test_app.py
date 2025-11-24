@@ -5,12 +5,22 @@ def test_app_retrieval_and_refusal(monkeypatch):
     monkeypatch.delenv("GROQ_API_KEY", raising=False)
     app = AppTest.from_file("app.py").run(timeout=25)
     assert not app.exception
+    # Dismiss welcome dialog if present
+    if app.button:
+        for btn in list(app.button):
+            label = (btn.label or "").lower()
+            if "got it" in label or "continue" in label:
+                btn.click().run()
+                break
     app.toggle[0].set_value(True).run()
     app.text_area[0].input("How does FIPS 199 define confidentiality?")
-    app.button[0].click().run()
+    # Primary submit is the form button labeled Find supporting evidence
+    submit = next(b for b in app.button if "Find supporting evidence" in (b.label or ""))
+    submit.click().run()
     assert not app.exception
     assert any("Retrieval-only" in s.value for s in app.subheader)
     app.text_area[0].input("What is the recipe for chocolate cake?")
-    app.button[0].click().run()
+    submit = next(b for b in app.button if "Find supporting evidence" in (b.label or ""))
+    submit.click().run()
     assert not app.exception
-    assert app.info[0].value == "Not found in the documents."
+    assert any(i.value == "Not found in the documents." for i in app.info)

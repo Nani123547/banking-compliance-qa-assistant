@@ -7,6 +7,38 @@ from compliance.config import DEFAULT_MODEL, DISCLAIMER
 from compliance.retrieval import Retriever
 
 st.set_page_config(page_title="Banking Compliance Q&A", page_icon="🏦", layout="centered")
+
+if "welcome_seen" not in st.session_state:
+    st.session_state.welcome_seen = False
+
+
+@st.dialog("About this project")
+def welcome_dialog():
+    st.markdown(
+        "### Banking Compliance Q&A Assistant\n"
+        "I built this as an **evidence-first** demo: it searches a small, versioned "
+        "library of public US banking and security documents, cites the supporting "
+        "passage, and refuses when retrieval is weak.\n\n"
+        "**What you can do**\n"
+        "- Ask about customer identification (CIP), suspicious activity reporting (SAR), "
+        "or NIST FIPS 199 definitions.\n"
+        "- In-scope answers show **verbatim quotes** from the local index (Groq only "
+        "picks quotations; it does not invent legal text).\n"
+        "- Out-of-scope questions still show **Not found in the documents**, plus an "
+        "optional **general Groq answer** clearly labeled as outside this library.\n"
+        "- Use **Keep everything offline** to skip Groq entirely.\n\n"
+        "**Stack:** Streamlit · sparse TF-IDF retrieval · Groq · prebuilt local index.\n\n"
+        f"*{DISCLAIMER}*"
+    )
+    st.caption("Built by Koteswararao Kanaparthi — Software Engineer, ML, data and cloud systems")
+    if st.button("Got it — continue", type="primary", use_container_width=True):
+        st.session_state.welcome_seen = True
+        st.rerun()
+
+
+if not st.session_state.welcome_seen:
+    welcome_dialog()
+
 st.title("Banking Compliance Q&A")
 st.write("Find the passage. Check the source. Know when the answer is missing.")
 st.warning(DISCLAIMER)
@@ -45,6 +77,9 @@ with st.sidebar:
     retrieval_only = st.toggle("Keep everything offline", value=False)
     st.caption("Offline mode never calls Groq. Official source links still need internet.")
     st.write("Scope: US reference documents only.")
+    if st.button("About this project"):
+        st.session_state.welcome_seen = False
+        st.rerun()
 
 examples = [
     "How does FIPS 199 define confidentiality?",
@@ -67,9 +102,23 @@ if submitted:
                 key="" if retrieval_only else setting("GROQ_API_KEY"),
                 model=setting("GROQ_MODEL", DEFAULT_MODEL),
             )
-        if result["mode"] == "refusal":
+        if result["mode"] in {"refusal", "out_of_scope"}:
             st.info(result["message"])
             st.caption("Try a narrower question covered by this small reference library.")
+            if result.get("general_answer"):
+                with st.container(border=True):
+                    st.markdown("#### General answer (out of scope)")
+                    st.warning(result.get("general_note") or (
+                        "This question is outside the local reference library. "
+                        "The text below is a general Groq answer, not document evidence."
+                    ))
+                    st.write(result["general_answer"])
+                    st.caption(
+                        "Not legal advice. Not grounded in the app index. "
+                        "Verify important facts from official sources."
+                    )
+            elif result.get("general_error"):
+                st.caption(result["general_error"])
         else:
             st.subheader(result["message"])
             for item in result["quotes"]:
@@ -86,7 +135,8 @@ if submitted:
                     show_source(hit.chunk, hit.chunk["text"])
         st.caption(
             "How this answer was found: sparse word-vector search → relevance gate "
-            "→ optional Groq evidence selection → exact quote and source validation. "
+            "→ optional Groq evidence selection or out-of-scope general answer "
+            "→ exact quote and source validation when in scope. "
             "Citations use PDF page numbers, not printed page labels."
         )
     except ValueError as exc:

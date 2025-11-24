@@ -51,12 +51,37 @@ def test_threshold_boundaries():
     assert not supported([Hit({}, 1, MIN_COVERAGE - 0.001)])
 
 
-def test_refusal_never_calls_llm(retriever):
+def test_refusal_offline_skips_llm(retriever):
     selector = Mock(side_effect=AssertionError("Must not call generation"))
-    result = answer("What is the recipe for chocolate cake?", retriever, key="test", selector=selector)
+    general = Mock(side_effect=AssertionError("Must not call general answer"))
+    result = answer(
+        "What is the recipe for chocolate cake?", retriever, key="",
+        selector=selector, general=general,
+    )
+    assert result["mode"] == "refusal"
     assert result["message"] == REFUSAL
     assert result["hits"] == []
+    assert not result.get("general_answer")
     selector.assert_not_called()
+    general.assert_not_called()
+
+
+def test_out_of_scope_general_answer(retriever):
+    selector = Mock(side_effect=AssertionError("Must not call quote selection"))
+    general = Mock(return_value=(
+        "This is outside the banking compliance library.\n\nHere is a clear general answer about cake.",
+        None,
+    ))
+    result = answer(
+        "What is the recipe for chocolate cake?", retriever, key="test",
+        selector=selector, general=general,
+    )
+    assert result["mode"] == "out_of_scope"
+    assert result["message"] == REFUSAL
+    assert "outside" in result["general_answer"].lower() or "cake" in result["general_answer"].lower()
+    assert "out of scope" in result["general_note"].lower() or "outside" in result["general_note"].lower()
+    selector.assert_not_called()
+    general.assert_called_once()
 
 
 def test_missing_key_retrieval_only(retriever):
