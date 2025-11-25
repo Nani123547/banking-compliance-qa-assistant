@@ -70,6 +70,55 @@ def show_source(chunk, text):
     st.write(text)
 
 
+def _escape(text):
+    return (
+        str(text)
+        .replace("&", "&amp;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+    )
+
+
+def panel(kind, title, body="", footnote=""):
+    """Colored result panels. kind: groq | local | status."""
+    styles = {
+        "groq": {
+            "bg": "#F3E8FF", "border": "#7C3AED", "title": "#5B21B6", "badge": "Groq",
+        },
+        "local": {
+            "bg": "#E6F4F1", "border": "#007F73", "title": "#0F5C54", "badge": "Local index",
+        },
+        "status": {
+            "bg": "#E8EEF5", "border": "#3B6EA5", "title": "#1E3A5F", "badge": "Library check",
+        },
+    }
+    s = styles.get(kind, styles["status"])
+    footnote_html = (
+        f"<div style='margin-top:0.65rem;font-size:0.85rem;opacity:0.85;'>{_escape(footnote)}</div>"
+        if footnote else ""
+    )
+    body_html = (
+        f"<div style='margin-top:0.55rem;white-space:pre-wrap;line-height:1.45;'>{_escape(body)}</div>"
+        if body else ""
+    )
+    st.markdown(
+        f"""
+<div style="background:{s['bg']};border-left:6px solid {s['border']};border-radius:10px;
+            padding:0.9rem 1rem;margin:0.6rem 0 1rem 0;color:#162D3A;">
+  <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
+    <span style="background:{s['border']};color:white;font-size:0.72rem;font-weight:700;
+                 letter-spacing:0.04em;text-transform:uppercase;padding:0.15rem 0.5rem;border-radius:999px;">
+      {s['badge']}
+    </span>
+    <span style="color:{s['title']};font-weight:700;font-size:1.05rem;">{_escape(title)}</span>
+  </div>
+  {body_html}{footnote_html}
+</div>
+""",
+        unsafe_allow_html=True,
+    )
+
+
 with st.sidebar:
     st.subheader("Evidence, not guesswork")
     st.write("Built by Koteswararao Kanaparthi")
@@ -102,31 +151,68 @@ if submitted:
                 key="" if retrieval_only else setting("GROQ_API_KEY"),
                 model=setting("GROQ_MODEL", DEFAULT_MODEL),
             )
+        st.caption(
+            "Color guide: **purple = Groq-selected quotes or general answers** · **teal = local document index** · "
+            "**blue = library status** (not a model answer)."
+        )
         if result["mode"] in {"refusal", "out_of_scope"}:
-            st.info(result["message"])
-            st.caption("Try a narrower question covered by this small reference library.")
+            panel(
+                "status",
+                result["message"],
+                "No matching passage passed the relevance gate in this small reference library.",
+                "Try a narrower question about CIP, SAR, or FIPS 199.",
+            )
             if result.get("general_answer"):
-                with st.container(border=True):
-                    st.markdown("#### General answer (out of scope)")
-                    st.warning(result.get("general_note") or (
-                        "This question is outside the local reference library. "
-                        "The text below is a general Groq answer, not document evidence."
-                    ))
-                    st.write(result["general_answer"])
-                    st.caption(
-                        "Not legal advice. Not grounded in the app index. "
-                        "Verify important facts from official sources."
-                    )
+                note = result.get("general_note") or (
+                    "This question is outside the local reference library. "
+                    "The text below is a general Groq answer, not document evidence."
+                )
+                panel(
+                    "groq",
+                    "General answer (out of scope)",
+                    f"{note}\n\n{result['general_answer']}",
+                    "Not legal advice. Not grounded in the app index. Verify important facts from official sources.",
+                )
             elif result.get("general_error"):
-                st.caption(result["general_error"])
-        else:
-            st.subheader(result["message"])
+                panel("status", "General Groq answer unavailable", result["general_error"])
+        elif result["mode"] == "evidence":
+            panel(
+                "groq",
+                result["message"],
+                "Groq selected verbatim quotations from retrieved passages. Quotes are validated against the local index before display.",
+            )
             for item in result["quotes"]:
-                show_source(item["chunk"], item["quote"])
-            if result["mode"] == "retrieval":
-                for hit in result["hits"][:3]:
+                with st.container(border=True):
+                    st.markdown(
+                        '<span style="background:#7C3AED;color:white;font-size:0.72rem;'
+                        'font-weight:700;padding:0.12rem 0.45rem;border-radius:999px;">'
+                        "Groq-selected document quote</span>",
+                        unsafe_allow_html=True,
+                    )
+                    show_source(item["chunk"], item["quote"])
+            with st.expander("View source passages (local index)"):
+                for hit in result["hits"]:
+                    st.caption(
+                        f"Similarity {hit.score:.3f} · keyword coverage {hit.coverage:.0%} "
+                        "(heuristics, not truth probabilities)"
+                    )
                     show_source(hit.chunk, hit.chunk["text"])
-            with st.expander("View source passages"):
+        else:
+            panel(
+                "local",
+                result["message"],
+                "Showing passages from the local sparse index only. No Groq generation was used for this result.",
+            )
+            for hit in result["hits"][:3]:
+                with st.container(border=True):
+                    st.markdown(
+                        '<span style="background:#007F73;color:white;font-size:0.72rem;'
+                        'font-weight:700;padding:0.12rem 0.45rem;border-radius:999px;">'
+                        "Local passage</span>",
+                        unsafe_allow_html=True,
+                    )
+                    show_source(hit.chunk, hit.chunk["text"])
+            with st.expander("View source passages (local index)"):
                 for hit in result["hits"]:
                     st.caption(
                         f"Similarity {hit.score:.3f} · keyword coverage {hit.coverage:.0%} "

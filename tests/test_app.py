@@ -18,9 +18,9 @@ def test_app_retrieval_and_refusal(monkeypatch):
     submit = next(b for b in app.button if "Find supporting evidence" in (b.label or ""))
     submit.click().run()
     assert not app.exception
-    assert any("Retrieval-only" in s.value for s in app.subheader)
+    assert any("Retrieval-only" in s.value and "#E6F4F1" in s.value for s in app.markdown)
     app.text_area[0].input("What is the recipe for chocolate cake?")
     submit = next(b for b in app.button if "Find supporting evidence" in (b.label or ""))
     submit.click().run()
     assert not app.exception
-    assert any(i.value == "Not found in the documents." for i in app.info)
+    assert any("Not found in the documents." in s.value and "#E8EEF5" in s.value for s in app.markdown)
