@@ -2,7 +2,7 @@
 
 Evidence-first RAG assistant for public US banking and security reference documents. It retrieves supporting passages, cites sources, and refuses when evidence is weak.
 
-**Demo:** [Live demo link placeholder](https://YOUR_APP.streamlit.app)
+**Demo:** [Live demo link](https://banking-compliance-app-assistant-koteswararaokanaparthi.streamlit.app).
 
 > Informational only. Not legal or compliance advice. Always check the official source documents.
 
